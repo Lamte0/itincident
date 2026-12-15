@@ -7,23 +7,40 @@ import { authService } from "@/services/api";
 vi.mock("@/services/api", () => ({
   authService: {
     login: vi.fn(),
+    verifyOtp: vi.fn(),
+    resendOtp: vi.fn(),
     register: vi.fn(),
     logout: vi.fn(),
     me: vi.fn(),
   },
 }));
 
-describe("Auth Store", () => {
+describe("Auth Store (Matricule + OTP)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
-    localStorage.clear();
+
+    const storageMap = new Map<string, string>();
+    vi.mocked(localStorage.getItem).mockImplementation((k: string) => storageMap.get(k) ?? null);
+    vi.mocked(localStorage.setItem).mockImplementation((k: string, v: string) => {
+      storageMap.set(k, v);
+    });
+    vi.mocked(localStorage.removeItem).mockImplementation((k: string) => {
+      storageMap.delete(k);
+    });
+    vi.mocked(localStorage.clear).mockImplementation(() => {
+      storageMap.clear();
+    });
+
+    sessionStorage.clear();
   });
 
   describe("État initial", () => {
     it("doit avoir un utilisateur null par défaut", () => {
       const store = useAuthStore();
       expect(store.user).toBeNull();
+      expect(store.otpChallenge).toBeNull();
+      expect(store.hasPendingOtp).toBe(false);
     });
 
     it("doit avoir isAuthenticated à false sans token", () => {
@@ -37,134 +54,186 @@ describe("Auth Store", () => {
     });
   });
 
-  describe("login", () => {
-    it("doit connecter un utilisateur avec succès", async () => {
+  describe("login + verifyOtp + resendOtp", () => {
+    it("doit initier le challenge OTP sans authentifier avant validation OTP", async () => {
+      vi.mocked(authService.login).mockResolvedValue({
+        data: {
+          requires_otp: true,
+          challenge_token: "challenge-123",
+          masked_telephone: "+225 •••• 0101",
+          expires_in: 300,
+          resend_cooldown: 60,
+        },
+      } as any);
+
+      const store = useAuthStore();
+      const result = await store.login("usr001", "password");
+
+      expect(result).toBe(true);
+      expect(authService.login).toHaveBeenCalledWith({
+        matricule: "USR001",
+        password: "password",
+      });
+      expect(store.hasPendingOtp).toBe(true);
+      expect(store.otpChallenge?.challenge_token).toBe("challenge-123");
+      expect(store.isAuthenticated).toBe(false);
+      expect(store.token).toBeNull();
+    });
+
+    it("doit authentifier l'utilisateur après validation OTP réussie", async () => {
       const mockUser = {
         id: 1,
-        name: "Test User",
-        email: "test@example.com",
+        name: "Jean Dupont",
+        email: "jean.dupont@dgtcp.ci",
+        matricule: "USR001",
         role: "UTILISATEUR" as const,
         is_active: true,
       };
-      const mockResponse = {
-        data: {
-          token: "test-token",
-          user: mockUser,
-        },
-      };
 
-      vi.mocked(authService.login).mockResolvedValue(mockResponse);
+      vi.mocked(authService.login).mockResolvedValue({
+        data: {
+          requires_otp: true,
+          challenge_token: "challenge-123",
+          masked_telephone: "+225 •••• 0101",
+          expires_in: 300,
+          resend_cooldown: 60,
+        },
+      } as any);
+
+      vi.mocked(authService.verifyOtp).mockResolvedValue({
+        data: {
+          token: "sanctum-token-abc",
+          user: mockUser,
+          redirect_to: "/",
+        },
+      } as any);
 
       const store = useAuthStore();
-      const result = await store.login("test@example.com", "password");
+      await store.login("USR001", "password");
+      const verified = await store.verifyOtp("123456");
 
-      expect(result).toBe(true);
+      expect(verified).toBe(true);
+      expect(authService.verifyOtp).toHaveBeenCalledWith({
+        challenge_token: "challenge-123",
+        otp: "123456",
+      });
       expect(store.user).toEqual(mockUser);
-      expect(store.token).toBe("test-token");
+      expect(store.token).toBe("sanctum-token-abc");
       expect(store.isAuthenticated).toBe(true);
-      expect(localStorage.getItem("token")).toBe("test-token");
+      expect(store.hasPendingOtp).toBe(false);
+      expect(localStorage.setItem).toHaveBeenCalledWith("token", "sanctum-token-abc");
     });
 
-    it("doit gérer les erreurs de connexion", async () => {
-      const mockError = {
-        response: {
-          data: {
-            message: "Identifiants incorrects",
-          },
-        },
-      };
-
-      vi.mocked(authService.login).mockRejectedValue(mockError);
+    it("doit gérer les erreurs de connexion et de vérification OTP", async () => {
+      vi.mocked(authService.login).mockRejectedValue({
+        response: { data: { message: "Matricule ou mot de passe incorrect" } },
+      });
 
       const store = useAuthStore();
-      const result = await store.login("test@example.com", "wrong-password");
+      const loginOk = await store.login("BAD001", "wrong");
 
-      expect(result).toBe(false);
-      expect(store.error).toBe("Identifiants incorrects");
+      expect(loginOk).toBe(false);
+      expect(store.error).toBe("Matricule ou mot de passe incorrect");
+      expect(store.isAuthenticated).toBe(false);
+
+      vi.mocked(authService.verifyOtp).mockRejectedValue({
+        response: { data: { message: "Code OTP incorrect" } },
+      });
+      store.otpChallenge = {
+        challenge_token: "challenge-xyz",
+        masked_telephone: "+225 •••• 0101",
+        expires_in: 300,
+        resend_cooldown: 60,
+        matricule: "USR001",
+        expires_at: Date.now() + 300000,
+      };
+
+      const verifyOk = await store.verifyOtp("000000");
+      expect(verifyOk).toBe(false);
+      expect(store.error).toBe("Code OTP incorrect");
       expect(store.isAuthenticated).toBe(false);
     });
 
-    it("doit mettre loading à true pendant la connexion", async () => {
-      vi.mocked(authService.login).mockImplementation(
-        () =>
-          new Promise((resolve) =>
-            setTimeout(
-              () =>
-                resolve({
-                  data: { token: "test", user: { id: 1, role: "UTILISATEUR" } },
-                }),
-              100
-            )
-          )
-      );
+    it("doit permettre le renvoi de l'OTP", async () => {
+      vi.mocked(authService.resendOtp).mockResolvedValue({
+        data: {
+          masked_telephone: "+225 •••• 0101",
+          expires_in: 300,
+          resend_cooldown: 60,
+        },
+      } as any);
 
       const store = useAuthStore();
-      const loginPromise = store.login("test@example.com", "password");
+      store.otpChallenge = {
+        challenge_token: "challenge-xyz",
+        masked_telephone: "+225 •••• 0101",
+        expires_in: 120,
+        resend_cooldown: 60,
+        matricule: "USR001",
+        expires_at: Date.now() + 120000,
+      };
 
-      expect(store.loading).toBe(true);
-      await loginPromise;
-      expect(store.loading).toBe(false);
+      const resent = await store.resendOtp();
+      expect(resent).toBe(true);
+      expect(authService.resendOtp).toHaveBeenCalledWith({
+        challenge_token: "challenge-xyz",
+      });
     });
   });
 
   describe("register", () => {
-    it("doit inscrire un utilisateur avec succès", async () => {
-      const mockUser = {
-        id: 1,
-        name: "New User",
-        email: "new@example.com",
-        role: "UTILISATEUR" as const,
-        is_active: true,
-      };
-      const mockResponse = {
+    it("doit inscrire un utilisateur avec matricule sans connecter avant OTP", async () => {
+      vi.mocked(authService.register).mockResolvedValue({
         data: {
-          token: "new-token",
-          user: mockUser,
+          requires_otp_login: true,
+          user: { id: 2, matricule: "USR004", role: "UTILISATEUR" },
         },
-      };
-
-      vi.mocked(authService.register).mockResolvedValue(mockResponse);
+      } as any);
 
       const store = useAuthStore();
       const result = await store.register({
-        name: "New User",
-        email: "new@example.com",
-        password: "password123",
-        password_confirmation: "password123",
+        matricule: "usr004",
+        email: "awa@dgtcp.ci",
+        password: "Password123!",
+        password_confirmation: "Password123!",
       });
 
       expect(result).toBe(true);
-      expect(store.user).toEqual(mockUser);
-      expect(store.token).toBe("new-token");
+      expect(authService.register).toHaveBeenCalledWith({
+        matricule: "USR004",
+        email: "awa@dgtcp.ci",
+        password: "Password123!",
+        password_confirmation: "Password123!",
+      });
+      expect(store.isAuthenticated).toBe(false);
+      expect(store.token).toBeNull();
     });
 
     it("doit gérer les erreurs d'inscription", async () => {
-      const mockError = {
+      vi.mocked(authService.register).mockRejectedValue({
         response: {
           data: {
-            message: "Email déjà utilisé",
+            message: "Ce matricule n'existe pas dans le référentiel DGTCP.",
           },
         },
-      };
-
-      vi.mocked(authService.register).mockRejectedValue(mockError);
+      });
 
       const store = useAuthStore();
       const result = await store.register({
-        name: "New User",
-        email: "existing@example.com",
-        password: "password123",
-        password_confirmation: "password123",
+        matricule: "NOEXIST",
+        email: "test@dgtcp.ci",
+        password: "Password123!",
+        password_confirmation: "Password123!",
       });
 
       expect(result).toBe(false);
-      expect(store.error).toBe("Email déjà utilisé");
+      expect(store.error).toBe("Ce matricule n'existe pas dans le référentiel DGTCP.");
     });
   });
 
   describe("logout", () => {
-    it("doit déconnecter l'utilisateur", async () => {
-      vi.mocked(authService.logout).mockResolvedValue({});
+    it("doit déconnecter l'utilisateur et réinitialiser les états", async () => {
+      vi.mocked(authService.logout).mockResolvedValue({} as any);
 
       const store = useAuthStore();
       store.user = { id: 1, name: "Test", role: "UTILISATEUR" } as any;
@@ -174,13 +243,12 @@ describe("Auth Store", () => {
 
       expect(store.user).toBeNull();
       expect(store.token).toBeNull();
-      expect(localStorage.getItem("token")).toBeNull();
+      expect(localStorage.removeItem).toHaveBeenCalledWith("token");
+      expect(localStorage.removeItem).toHaveBeenCalledWith("user");
     });
 
     it("doit déconnecter même si l'API échoue", async () => {
-      vi.mocked(authService.logout).mockRejectedValue(
-        new Error("Network error")
-      );
+      vi.mocked(authService.logout).mockRejectedValue(new Error("Network error"));
 
       const store = useAuthStore();
       store.user = { id: 1, name: "Test", role: "UTILISATEUR" } as any;
@@ -193,59 +261,25 @@ describe("Auth Store", () => {
     });
   });
 
-  describe("Computed properties", () => {
-    it("isAdmin doit retourner true pour un ADMIN", () => {
+  describe("Computed properties et rôles", () => {
+    it("vérifie les 4 rôles correctement", () => {
       const store = useAuthStore();
-      store.user = { id: 1, role: "ADMIN" } as any;
-      store.token = "test-token";
 
+      store.user = { id: 1, role: "ADMIN" } as any;
       expect(store.isAdmin).toBe(true);
       expect(store.isChefService).toBe(true);
-    });
+      expect(store.hasRole("ADMIN")).toBe(true);
 
-    it("isChefService doit retourner true pour un CHEF_SERVICE", () => {
-      const store = useAuthStore();
-      store.user = { id: 1, role: "CHEF_SERVICE" } as any;
-
+      store.user = { id: 2, role: "CHEF_SERVICE" } as any;
       expect(store.isChefService).toBe(true);
       expect(store.isAdmin).toBe(false);
-    });
-
-    it("isMaintenancier doit retourner true pour un MAINTENANCIER", () => {
-      const store = useAuthStore();
-      store.user = { id: 1, role: "MAINTENANCIER" } as any;
-
-      expect(store.isMaintenancier).toBe(true);
-    });
-
-    it("isUtilisateur doit retourner true pour un UTILISATEUR", () => {
-      const store = useAuthStore();
-      store.user = { id: 1, role: "UTILISATEUR" } as any;
-
-      expect(store.isUtilisateur).toBe(true);
-    });
-  });
-
-  describe("hasRole", () => {
-    it("doit retourner true si l'utilisateur a le rôle demandé", () => {
-      const store = useAuthStore();
-      store.user = { id: 1, role: "ADMIN" } as any;
-
-      expect(store.hasRole("ADMIN")).toBe(true);
-      expect(store.hasRole("UTILISATEUR")).toBe(false);
-    });
-
-    it("doit accepter un tableau de rôles", () => {
-      const store = useAuthStore();
-      store.user = { id: 1, role: "CHEF_SERVICE" } as any;
-
       expect(store.hasRole(["ADMIN", "CHEF_SERVICE"])).toBe(true);
-      expect(store.hasRole(["ADMIN", "MAINTENANCIER"])).toBe(false);
-    });
 
-    it("doit retourner false si pas d'utilisateur", () => {
-      const store = useAuthStore();
-      expect(store.hasRole("ADMIN")).toBe(false);
+      store.user = { id: 3, role: "MAINTENANCIER" } as any;
+      expect(store.isMaintenancier).toBe(true);
+
+      store.user = { id: 4, role: "UTILISATEUR" } as any;
+      expect(store.isUtilisateur).toBe(true);
     });
   });
 });

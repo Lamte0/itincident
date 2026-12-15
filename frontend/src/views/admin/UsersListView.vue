@@ -602,12 +602,14 @@ onMounted(() => {
 
             <div>
               <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5"
-                >Matricule</label
+                >Matricule (référentiel) *</label
               >
               <input
                 v-model="createForm.matricule"
                 type="text"
-                class="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-750 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition-all"
+                required
+                placeholder="Ex : USR004"
+                class="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-750 uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition-all"
               />
             </div>
 

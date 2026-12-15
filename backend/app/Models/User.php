@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class User extends Authenticatable
@@ -25,6 +26,7 @@ class User extends Authenticatable
         'service',
         'telephone',
         'matricule',
+        'matricule_id',
         'is_active',
     ];
 
@@ -50,6 +52,41 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Le matricule référentiel associé à cet utilisateur
+     */
+    public function matriculeRef(): BelongsTo
+    {
+        return $this->belongsTo(Matricule::class, 'matricule_id');
+    }
+
+    /**
+     * Les codes OTP générés pour cet utilisateur
+     */
+    public function otpCodes(): HasMany
+    {
+        return $this->hasMany(OtpCode::class);
+    }
+
+    /**
+     * Résout l'enregistrement du référentiel des matricules pour cet utilisateur.
+     */
+    public function resolveMatriculeRecord(): ?Matricule
+    {
+        if ($this->matricule_id) {
+            $record = $this->matriculeRef;
+            if ($record) {
+                return $record;
+            }
+        }
+
+        if (!$this->matricule) {
+            return null;
+        }
+
+        return Matricule::where('matricule', strtoupper(trim($this->matricule)))->first();
     }
 
     /**

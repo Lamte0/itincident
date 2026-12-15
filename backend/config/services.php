@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'twilio' => [
+        'driver' => env('TWILIO_DRIVER', env('APP_ENV') === 'production' ? 'twilio' : 'log'),
+        'account_sid' => env('TWILIO_ACCOUNT_SID'),
+        'auth_token' => env('TWILIO_AUTH_TOKEN'),
+        'phone_number' => env('TWILIO_PHONE_NUMBER'),
+        'default_country_code' => env('TWILIO_DEFAULT_COUNTRY_CODE', '+225'),
+    ],
+
 ];

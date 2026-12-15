@@ -27,10 +27,19 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl = error.config?.url || "";
+    const isAuthAttempt =
+      requestUrl.includes("/login") ||
+      requestUrl.includes("/verify-otp") ||
+      requestUrl.includes("/resend-otp") ||
+      requestUrl.includes("/register");
+
+    if (error.response?.status === 401 && !isAuthAttempt) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
-      window.location.href = "/login";
+      if (window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
     }
     return Promise.reject(error);
   }
@@ -40,16 +49,19 @@ export default api;
 
 // Services API
 export const authService = {
-  login: (credentials: { email: string; password: string }) =>
+  login: (credentials: { matricule: string; password: string }) =>
     api.post("/login", credentials),
+  verifyOtp: (data: { challenge_token: string; otp: string }) =>
+    api.post("/verify-otp", data),
+  resendOtp: (data: { challenge_token: string }) =>
+    api.post("/resend-otp", data),
   register: (data: {
-    name: string;
+    matricule: string;
     email: string;
     password: string;
     password_confirmation: string;
+    name?: string;
     service?: string;
-    telephone?: string;
-    matricule?: string;
   }) => api.post("/register", data),
   logout: () => api.post("/logout"),
   me: () => api.get("/me"),
@@ -138,6 +150,52 @@ export const userService = {
 
   // Supprimer un utilisateur
   delete: (id: number) => api.delete(`/users/${id}`),
+};
+
+export const matriculeService = {
+  getAll: (params?: {
+    statut?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
+    available_only?: boolean;
+    all?: boolean;
+  }) => api.get("/matricules", { params }),
+
+  getAvailable: () =>
+    api.get("/matricules", {
+      params: { available_only: true, statut: "ACTIF", all: true },
+    }),
+
+  getOne: (id: number) => api.get(`/matricules/${id}`),
+
+  create: (data: {
+    matricule: string;
+    nom_prenoms: string;
+    telephone: string;
+    service?: string;
+    statut?: "ACTIF" | "INACTIF";
+  }) => api.post("/matricules", data),
+
+  update: (
+    id: number,
+    data: {
+      matricule?: string;
+      nom_prenoms?: string;
+      telephone?: string;
+      service?: string;
+      statut?: "ACTIF" | "INACTIF";
+    }
+  ) => api.put(`/matricules/${id}`, data),
+
+  toggleStatus: (id: number) => api.patch(`/matricules/${id}/toggle-status`),
+
+  importCsv: (formData: FormData) =>
+    api.post("/matricules/import", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
+
+  delete: (id: number) => api.delete(`/matricules/${id}`),
 };
 
 export const reportService = {

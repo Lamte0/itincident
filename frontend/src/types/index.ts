@@ -6,6 +6,8 @@ export type UserRole =
   | "CHEF_SERVICE"
   | "ADMIN";
 
+export type MatriculeStatut = "ACTIF" | "INACTIF";
+
 export type IncidentType = "RESEAU" | "LOGICIEL" | "HARDWARE";
 
 export type IncidentPriorite = "BASSE" | "MOYENNE" | "HAUTE" | "CRITIQUE";
@@ -26,10 +28,32 @@ export interface User {
   service: string | null;
   telephone: string | null;
   matricule: string | null;
+  matricule_id?: number | null;
   is_active: boolean;
   email_verified_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface Matricule {
+  id: number;
+  matricule: string;
+  nom_prenoms: string;
+  telephone: string;
+  statut: MatriculeStatut;
+  service: string | null;
+  created_at: string;
+  updated_at: string;
+  user?: Pick<User, "id" | "name" | "email" | "role" | "matricule_id" | "is_active"> | null;
+}
+
+export interface OtpChallenge {
+  challenge_token: string;
+  masked_telephone: string;
+  expires_in: number;
+  resend_cooldown: number;
+  matricule: string;
+  expires_at: number;
 }
 
 export interface IncidentImage {
@@ -141,16 +165,15 @@ export interface IncidentFormData {
 }
 
 export interface LoginFormData {
-  email: string;
+  matricule: string;
   password: string;
 }
 
 export interface RegisterFormData {
-  name: string;
+  matricule: string;
   email: string;
+  name?: string;
+  service?: string;
   password: string;
   password_confirmation: string;
-  service?: string;
-  telephone?: string;
-  matricule?: string;
 }

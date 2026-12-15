@@ -14,6 +14,7 @@ import {
   XMarkIcon,
   ArrowRightOnRectangleIcon,
   UserCircleIcon,
+  IdentificationIcon,
 } from "@heroicons/vue/24/outline";
 
 const authStore = useAuthStore();
@@ -68,6 +69,12 @@ const navigation = [
     name: "Utilisateurs",
     href: "/utilisateurs",
     icon: UsersIcon,
+    roles: ["ADMIN"],
+  },
+  {
+    name: "Référentiel Matricules",
+    href: "/matricules",
+    icon: IdentificationIcon,
     roles: ["ADMIN"],
   },
 ];

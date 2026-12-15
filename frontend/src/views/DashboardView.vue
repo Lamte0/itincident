@@ -17,6 +17,7 @@ import {
   EyeIcon,
   PaperAirplaneIcon,
   XMarkIcon,
+  IdentificationIcon,
 } from "@heroicons/vue/24/outline";
 
 const authStore = useAuthStore();
@@ -542,6 +543,25 @@ onUnmounted(() => {
             </h3>
             <p class="text-xs text-slate-500 leading-relaxed">
               Gérez les comptes utilisateurs, affectez des rôles et modifiez les profils.
+            </p>
+          </div>
+        </RouterLink>
+
+        <!-- Référentiel Matricules (Admin) -->
+        <RouterLink
+          v-if="authStore.isAdmin"
+          to="/matricules"
+          class="group relative bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-indigo-500/30 transition-all duration-200 hover:-translate-y-0.5 flex items-start gap-4 card-glow"
+        >
+          <div class="flex-shrink-0 bg-indigo-50 text-indigo-600 rounded-xl p-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300">
+            <IdentificationIcon class="h-6 w-6" />
+          </div>
+          <div class="space-y-1">
+            <h3 class="font-bold text-slate-800 text-sm group-hover:text-indigo-600 transition-colors">
+              Référentiel Matricules
+            </h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Ajoutez, importez, modifiez ou désactivez les matricules et numéros OTP.
             </p>
           </div>
         </RouterLink>

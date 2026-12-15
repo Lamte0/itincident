@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\Matricule;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -31,10 +33,36 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'role' => 'UTILISATEUR',
             'service' => fake()->randomElement(['Informatique', 'Comptabilité', 'RH', 'Direction']),
-            'telephone' => fake()->phoneNumber(),
-            'matricule' => strtoupper(Str::random(8)),
+            'telephone' => '+22507' . fake()->numerify('########'),
+            'matricule' => 'USR' . strtoupper(Str::random(6)),
             'is_active' => true,
         ];
+    }
+
+    /**
+     * Associer automatiquement le matricule au référentiel si non fourni.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user) {
+            if ($user->matricule && !$user->matricule_id) {
+                $matricule = Matricule::firstOrCreate(
+                    ['matricule' => strtoupper(trim($user->matricule))],
+                    [
+                        'nom_prenoms' => $user->name,
+                        'telephone' => $user->telephone ?: '+2250700000000',
+                        'statut' => 'ACTIF',
+                        'service' => $user->service,
+                    ]
+                );
+
+                $user->updateQuietly([
+                    'matricule' => $matricule->matricule,
+                    'matricule_id' => $matricule->id,
+                    'telephone' => $matricule->telephone,
+                ]);
+            }
+        });
     }
 
     /**

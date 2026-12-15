@@ -12,6 +12,12 @@ const router = createRouter({
       meta: { guest: true },
     },
     {
+      path: "/verify-otp",
+      name: "verify-otp",
+      component: () => import("@/views/auth/VerifyOtpView.vue"),
+      meta: { guest: true, requiresOtpChallenge: true },
+    },
+    {
       path: "/register",
       name: "register",
       component: () => import("@/views/auth/RegisterView.vue"),
@@ -93,6 +99,12 @@ const router = createRouter({
           component: () => import("@/views/admin/UsersListView.vue"),
           meta: { roles: ["ADMIN"] },
         },
+        {
+          path: "matricules",
+          name: "matricules",
+          component: () => import("@/views/admin/MatriculesListView.vue"),
+          meta: { roles: ["ADMIN"] },
+        },
       ],
     },
 
@@ -114,9 +126,14 @@ router.beforeEach((to, from, next) => {
     return next({ name: "login", query: { redirect: to.fullPath } });
   }
 
-  // Route réservée aux visiteurs (login, register)
+  // Route réservée aux visiteurs (login, verify-otp, register)
   if (to.meta.guest && authStore.isAuthenticated) {
     return next({ name: "dashboard" });
+  }
+
+  // Vérification OTP uniquement si un challenge est en cours
+  if (to.meta.requiresOtpChallenge && !authStore.hasPendingOtp) {
+    return next({ name: "login" });
   }
 
   // Vérification des rôles
