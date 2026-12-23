@@ -47,35 +47,35 @@ OUVERT → AFFECTE → EN_COURS → RESOLU → EN_ATTENTE_VALIDATION → CLOTURE
 
 #### 1.1 Configuration initiale
 
-- [ ] Créer le projet Laravel
-- [ ] Configurer la connexion MySQL
-- [ ] Installer Laravel Sanctum (API Auth)
-- [ ] Configurer CORS pour Vue.js
+- [ ] Créer le projet Laravel — **Emmanuel**
+- [ ] Configurer la connexion MySQL — **Emmanuel**
+- [ ] Installer Laravel Sanctum (API Auth) — **Emmanuel**
+- [ ] Configurer CORS pour Vue.js — **Emmanuel**
 
 #### 1.2 Base de données
 
-- [ ] Migration `users` (ajout champs role, service)
-- [ ] Migration `incidents`
-- [ ] Migration `incident_images`
-- [ ] Migration `incident_assignments`
-- [ ] Migration `incident_validations`
-- [ ] Seeders pour données de test
+- [ ] Migration `users` (ajout champs role, service) — **Emmanuel**
+- [ ] Migration `incidents` — **Emmanuel**
+- [ ] Migration `incident_images` — **Emmanuel**
+- [ ] Migration `incident_assignments` — **Emmanuel**
+- [ ] Migration `incident_validations` — **Emmanuel**
+- [ ] Seeders pour données de test — **Emmanuel**
 
 #### 1.3 Modèles Eloquent
 
-- [ ] Model `User` avec relations
-- [ ] Model `Incident` avec relations
-- [ ] Model `IncidentImage`
-- [ ] Model `IncidentAssignment`
-- [ ] Model `IncidentValidation`
+- [ ] Model `User` avec relations — **Emmanuel**
+- [ ] Model `Incident` avec relations — **Emmanuel**
+- [ ] Model `IncidentImage` — **Emmanuel**
+- [ ] Model `IncidentAssignment` — **Emmanuel**
+- [ ] Model `IncidentValidation` — **Emmanuel**
 
 #### 1.4 API Controllers
 
-- [ ] `AuthController` - Inscription, Connexion, Déconnexion
-- [ ] `IncidentController` - CRUD incidents
-- [ ] `IncidentImageController` - Upload/Suppression images
-- [ ] `AssignmentController` - Affectation incidents
-- [ ] `ValidationController` - Validation/Clôture
+- [ ] `AuthController` - Inscription, Connexion, Déconnexion — **Emmanuel**
+- [ ] `IncidentController` - CRUD incidents — **Emmanuel**
+- [ ] `IncidentImageController` - Upload/Suppression images — **Emmanuel**
+- [ ] `AssignmentController` - Affectation incidents — **Emmanuel**
+- [ ] `ValidationController` - Validation/Clôture — **Emmanuel**
 - [ ] `ReportController` - Fiches d'intervention & Restitutions
 
 #### 1.5 Middleware & Policies
